@@ -1,4 +1,4 @@
-## 0.6.1
+## 0.6.2
 
 ### Features
 - Voice messages, location share, direct open-chat helpers, expanded reactions, forward improvements.

@@ -173,6 +173,7 @@ class _SendsarMessageListState extends State<SendsarMessageList> {
     final userId = session.session?.chatUserId;
     if (client == null || userId == null || roomId.isEmpty) return;
 
+    final liveMessageIds = <String>{};
     _subscription = createRoomSubscription(
       client,
       RoomSubscriptionOptions(
@@ -181,11 +182,14 @@ class _SendsarMessageListState extends State<SendsarMessageList> {
         onInitialMessages: (msgs, peerLastReadAt, [nextCursor]) {
           if (!mounted || widget.roomId != roomId) return;
           setState(() {
-            _messages = _mergeMessages(_messages, msgs);
+            final liveMessages = _messages
+                .where((m) => liveMessageIds.contains(m.id))
+                .toList(growable: false);
+            _messages = _mergeMessages(msgs, liveMessages);
             // Keep the newest cursor if a live room-read arrived first.
             _peerLastReadAt =
                 _laterReadAt(_peerLastReadAt, peerLastReadAt) ?? peerLastReadAt;
-            _nextCursor ??= nextCursor;
+            _nextCursor = nextCursor;
             _loading = false;
           });
           _persistThreadCache();
@@ -196,6 +200,7 @@ class _SendsarMessageListState extends State<SendsarMessageList> {
         },
         onMessage: (msg) {
           if (!mounted || widget.roomId != roomId) return;
+          liveMessageIds.add(msg.id);
           setState(() {
             _messages = _mergeMessages(_messages, [msg]);
           });

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:sendsar_chat/sendsar_chat.dart';
 
+import '../utils/room_thread_cache.dart';
 import '../widgets/sendsar_chat_shell.dart';
 import 'sendsar_session_service.dart';
 
@@ -40,11 +41,20 @@ class SendsarChatService {
   ]) =>
       requireClient().removeParticipant(roomId, userId, params);
 
-  Future<DeleteConversationResult> deleteConversation(String roomId) =>
-      requireClient().deleteConversation(roomId);
+  Future<DeleteConversationResult> deleteConversation(String roomId) async {
+    final result = await requireClient().deleteConversation(roomId);
+    clearCachedRoomThread(roomId);
+    return result;
+  }
 
-  Future<ClearHistoryResult> clearHistory(String roomId) =>
-      requireClient().clearHistory(roomId);
+  Future<ClearHistoryResult> clearHistory(
+    String roomId, {
+    String scope = 'me',
+  }) async {
+    final result = await requireClient().clearHistory(roomId, scope: scope);
+    clearCachedRoomThread(roomId);
+    return result;
+  }
 
   Future<MessagesResponse> getMessages(
     String roomId, [

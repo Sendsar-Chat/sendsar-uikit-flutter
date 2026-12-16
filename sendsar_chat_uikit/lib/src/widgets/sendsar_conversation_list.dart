@@ -175,6 +175,7 @@ class _SendsarConversationListState extends State<SendsarConversationList> {
       final result = await chat.listRooms(const ListRoomsParams(limit: 50));
       if (!mounted) return;
       setState(() {
+        _backfill.clear();
         _rooms = sortRoomsByLatestActivity(result.rooms);
       });
       _backfillMissingLastMessages(result.rooms);

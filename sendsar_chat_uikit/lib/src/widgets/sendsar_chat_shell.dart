@@ -11,6 +11,7 @@ import '../theme/sendsar_chat_theme.dart';
 import '../theme/sendsar_styles.dart';
 import '../utils/message_parts.dart';
 import '../utils/room_label.dart';
+import '../utils/room_thread_cache.dart';
 import '../utils/user_directory.dart';
 import 'sendsar_call_overlay.dart';
 import 'sendsar_call_screen.dart';
@@ -152,6 +153,13 @@ class SendsarChatShellState extends State<SendsarChatShell> {
           unawaited(_loadGroupParticipants(selected));
         }
         _scheduleSidebarReload();
+      }),
+    );
+
+    _unsubscribers.add(
+      client.on(SocketEvent.roomHistoryCleared, (event) {
+        if (event is! RoomHistoryClearedEvent || !mounted) return;
+        _onHistoryCleared(event.roomId);
       }),
     );
 
@@ -339,7 +347,9 @@ class SendsarChatShellState extends State<SendsarChatShell> {
   }
 
   void _onRoomDeleted(String roomId) {
+    clearCachedRoomThread(roomId);
     setState(() {
+      _lastMessageOverrides.remove(roomId);
       if (_selectedRoom?.id == roomId) {
         _selectedRoom = null;
         _mobileShowThread = false;
@@ -368,9 +378,13 @@ class SendsarChatShellState extends State<SendsarChatShell> {
   }
 
   void _onHistoryCleared(String roomId) {
-    if (_selectedRoom?.id == roomId) {
-      setState(() => _messageListEpoch++);
-    }
+    clearCachedRoomThread(roomId);
+    setState(() {
+      _lastMessageOverrides.remove(roomId);
+      if (_selectedRoom?.id == roomId) {
+        _messageListEpoch++;
+      }
+    });
     unawaited(conversationListController.reload());
   }
 
@@ -487,31 +501,41 @@ class SendsarChatShellState extends State<SendsarChatShell> {
   void _openRoomInfo(BuildContext context, bool isNarrow) {
     final room = _selectedRoom;
     if (room == null) return;
-    final selfUserId =
-        context.read<SendsarSessionService>().session?.chatUserId ?? '';
+    final sessionService = context.read<SendsarSessionService>();
+    final chatService = context.read<SendsarChatService>();
+    final chatTheme = context.sendsarTheme;
+    final selfUserId = sessionService.session?.chatUserId ?? '';
     if (isNarrow) {
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        builder: (ctx) => SizedBox(
-          height: MediaQuery.sizeOf(ctx).height * 0.72,
-          child: SendsarRoomInfo(
-            room: room,
-            users: widget.users,
-            selfUserId: selfUserId,
-            onlineUserIds: _onlineUserIds,
-            title: _roomTitle(),
-            onClose: () => Navigator.pop(ctx),
-            onBackToList: () {
-              Navigator.pop(ctx);
-              setState(() => _mobileShowThread = false);
-            },
-            onConversationDeleted: (id) {
-              Navigator.pop(ctx);
-              _onRoomDeleted(id);
-            },
-            onHistoryCleared: _onHistoryCleared,
+        builder: (ctx) => MultiProvider(
+          providers: [
+            ChangeNotifierProvider<SendsarSessionService>.value(
+              value: sessionService,
+            ),
+            Provider<SendsarChatService>.value(value: chatService),
+          ],
+          child: SendsarThemeOverride(
+            theme: chatTheme,
+            child: SizedBox(
+              height: MediaQuery.sizeOf(ctx).height * 0.72,
+              child: SendsarRoomInfo(
+                room: room,
+                users: widget.users,
+                selfUserId: selfUserId,
+                onlineUserIds: _onlineUserIds,
+                title: _roomTitle(),
+                onClose: () => Navigator.pop(ctx),
+                onBackToList: () {
+                  Navigator.pop(ctx);
+                  setState(() => _mobileShowThread = false);
+                },
+                onConversationDeleted: _onRoomDeleted,
+                onHistoryCleared: _onHistoryCleared,
+              ),
+            ),
           ),
         ),
       );

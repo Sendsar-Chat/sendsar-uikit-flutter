@@ -789,7 +789,7 @@ packages:
       path: "../../sendsar-monorepo/packages/chat-sdk-flutter"
       relative: true
     source: path
-    version: "0.6.3"
+    version: "0.6.4"
   sky_engine:
     dependency: transitive
     description: flutter

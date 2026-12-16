@@ -50,6 +50,7 @@ class _SendsarRoomInfoState extends State<SendsarRoomInfo> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _wireRoster();
       _reloadMembers();
     });
@@ -202,8 +203,9 @@ class _SendsarRoomInfoState extends State<SendsarRoomInfo> {
       _error = null;
     });
     try {
-      final detail =
-          await context.read<SendsarChatService>().removeParticipant(roomId, userId);
+      final detail = await context
+          .read<SendsarChatService>()
+          .removeParticipant(roomId, userId);
       if (!mounted) return;
       setState(() {
         _participants = detail.participants;
@@ -219,31 +221,50 @@ class _SendsarRoomInfoState extends State<SendsarRoomInfo> {
   }
 
   Future<void> _clearHistory() async {
-    final roomId = widget.room?.id;
-    if (roomId == null || _mutating) return;
-    final confirmed = await showDialog<bool>(
+    final room = widget.room;
+    if (room == null || _mutating) return;
+    final roomId = room.id;
+    final theme = context.sendsarTheme;
+    final scope = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Clear history'),
         content: const Text(
-          'Clear history? Messages will be removed from your view only. Others keep their copy.',
+          'Clear messages for yourself only, or for everyone in this chat?',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Clear')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'me'),
+            child: const Text('For me'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'everyone'),
+            child: Text(
+              'For everyone',
+              style: TextStyle(color: theme.error),
+            ),
+          ),
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (scope == null || !mounted) return;
     setState(() {
       _mutating = true;
       _error = null;
     });
     try {
-      await context.read<SendsarChatService>().clearHistory(roomId);
+      await context.read<SendsarChatService>().clearHistory(
+            roomId,
+            scope: scope,
+          );
       if (!mounted) return;
       setState(() => _mutating = false);
       widget.onHistoryCleared?.call(roomId);
+      widget.onClose();
     } catch (err) {
       if (!mounted) return;
       setState(() {
@@ -267,7 +288,9 @@ class _SendsarRoomInfoState extends State<SendsarRoomInfo> {
               : 'Delete this chat? It disappears from your list. New messages will show it again.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(isGroup ? 'Leave' : 'Delete'),
@@ -285,7 +308,11 @@ class _SendsarRoomInfoState extends State<SendsarRoomInfo> {
       if (!mounted) return;
       setState(() => _mutating = false);
       widget.onConversationDeleted?.call(room.id);
-      widget.onClose();
+      if (widget.onBackToList != null) {
+        widget.onBackToList!();
+      } else {
+        widget.onClose();
+      }
     } catch (err) {
       if (!mounted) return;
       setState(() {
@@ -358,7 +385,8 @@ class _SendsarRoomInfoState extends State<SendsarRoomInfo> {
                       : '${members.length} members, ${members.where((m) => widget.onlineUserIds.contains(m.userId)).length} online')
                   : isDm
                       ? (members.isNotEmpty &&
-                              widget.onlineUserIds.contains(members.first.userId)
+                              widget.onlineUserIds
+                                  .contains(members.first.userId)
                           ? 'Online'
                           : '')
                       : 'Conversation',
@@ -422,7 +450,8 @@ class _SendsarRoomInfoState extends State<SendsarRoomInfo> {
                   if (_loading && isGroup)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text('Loading members…', style: theme.subtitleStyle),
+                      child:
+                          Text('Loading members…', style: theme.subtitleStyle),
                     )
                   else ...[
                     for (final member in members)

@@ -36,3 +36,7 @@ void setCachedRoomThread(String roomId, CachedRoomThread cache) {
     peerLastReadMessageId: cache.peerLastReadMessageId,
   );
 }
+
+void clearCachedRoomThread(String roomId) {
+  _roomThreadCache.remove(roomId);
+}
