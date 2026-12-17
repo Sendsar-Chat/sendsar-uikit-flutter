@@ -29,15 +29,11 @@ dependencies:
   webview_flutter: ^4.13.0
   livekit_client: ^2.8.1
   sendsar_chat: ^0.6.4
-  sendsar_call: ^0.2.0
+  sendsar_call: ^0.2.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-
-# sendsar_call still declares an older sendsar_chat; force the hosted SDK that has createRoom.
-dependency_overrides:
-  sendsar_chat: 0.6.4
 
 flutter:
