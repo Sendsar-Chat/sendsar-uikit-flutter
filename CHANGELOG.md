@@ -1,3 +1,9 @@
+## Unreleased
+
+## 0.6.3
+
+- Dependency update: sendsar_chat ^0.6.4 -> >=0.6.4 <0.8.0.
+
 ## 0.6.2
 
 ### Features
