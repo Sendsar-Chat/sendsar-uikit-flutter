@@ -1,3 +1,18 @@
+## 0.6.2
+
+### Features
+- Live unread count tracking on `SendsarChatService` (`unreadCount`, `unreadCountForRoom`, `unreadByRoom`, `refreshUnreadCount`), automatically wired via `SendsarScope` (`ChangeNotifierProvider<SendsarChatService>`).
+- **Clear history** in `SendsarRoomInfo` now supports **For me** (`scope: 'me'`) and **For everyone** (`scope: 'everyone'`) with realtime `SocketEvent.roomHistoryCleared` handling in `SendsarChatShell`.
+- Added `SendsarConfig.debug` (default `false`) to toggle `[sendsar]` SDK debug logs via `SendsarClient.setDebug`.
+
+### Fixes
+- Re-provided `SendsarSessionService`, `SendsarChatService`, and `SendsarChatTheme` inside the mobile `SendsarRoomInfo` modal bottom sheet so it works when `SendsarScope` is mounted below `MaterialApp`.
+- Invalidated the in-memory room thread cache and sidebar backfill on clear history / delete conversation so cleared messages disappear immediately without restarting the app.
+- Fixed double-pop on mobile when deleting a conversation from `SendsarRoomInfo`.
+
+### Dependencies
+- Updated `sendsar_chat` to `^0.7.0` and `sendsar_call` to `^0.2.4` (removed `dependency_overrides`).
+
 ## 0.6.1
 
 ### Features

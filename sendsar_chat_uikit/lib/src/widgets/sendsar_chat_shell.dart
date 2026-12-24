@@ -515,7 +515,9 @@ class SendsarChatShellState extends State<SendsarChatShell> {
             ChangeNotifierProvider<SendsarSessionService>.value(
               value: sessionService,
             ),
-            Provider<SendsarChatService>.value(value: chatService),
+            ChangeNotifierProvider<SendsarChatService>.value(
+              value: chatService,
+            ),
           ],
           child: SendsarThemeOverride(
             theme: chatTheme,

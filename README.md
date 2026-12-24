@@ -86,6 +86,7 @@ MaterialApp(
     config: SendsarConfig(
       fetchSession: () => myApi.fetchChatSession(),
       animatedEmoji: true, // Noto Lottie in bubbles (default)
+      debug: false, // set to true for [sendsar] SDK logs
     ),
     child: SendsarChatShell(
       users: [
@@ -95,6 +96,12 @@ MaterialApp(
     ),
   ),
 )
+```
+
+Read live unread message counts anywhere inside `SendsarScope`:
+
+```dart
+final unreadCount = context.watch<SendsarChatService>().unreadCount;
 ```
 
 Pass a **user directory** (`UserDirectoryEntry` list) so DM rooms show peer names instead of internal ids.

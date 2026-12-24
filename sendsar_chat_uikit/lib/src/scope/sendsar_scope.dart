@@ -47,6 +47,7 @@ class _SendsarScopeState extends State<SendsarScope> {
 
   @override
   void dispose() {
+    _chatService.dispose();
     _callService.dispose();
     _sessionService.dispose();
     super.dispose();
@@ -60,7 +61,7 @@ class _SendsarScopeState extends State<SendsarScope> {
         ChangeNotifierProvider<SendsarSessionService>.value(
           value: _sessionService,
         ),
-        Provider<SendsarChatService>.value(value: _chatService),
+        ChangeNotifierProvider<SendsarChatService>.value(value: _chatService),
         ChangeNotifierProvider<SendsarCallService>.value(value: _callService),
       ],
       child: widget.theme == null
@@ -82,7 +83,7 @@ List<SingleChildWidget> sendsarProviders({
   return [
     Provider<SendsarConfig>.value(value: config),
     ChangeNotifierProvider<SendsarSessionService>.value(value: sessionService),
-    Provider<SendsarChatService>.value(value: chatService),
+    ChangeNotifierProvider<SendsarChatService>.value(value: chatService),
     if (callService != null)
       ChangeNotifierProvider<SendsarCallService>.value(value: callService),
   ];
