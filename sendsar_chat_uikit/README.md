@@ -6,8 +6,8 @@ Ready-to-use chat UI for Flutter — built on [`sendsar_chat`](https://pub.dev/p
 
 ```yaml
 dependencies:
-  sendsar_chat_uikit: ^0.6.2
-  sendsar_chat: ^0.7.0
+  sendsar_chat_uikit: ^0.6.5
+  sendsar_chat: ^0.7.1
 ```
 
 ## Quick start
