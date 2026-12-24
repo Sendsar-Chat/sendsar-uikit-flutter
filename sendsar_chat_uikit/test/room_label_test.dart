@@ -35,6 +35,16 @@ void main() {
     expect(label, 'Bob');
   });
 
+  test('resolveRoomLabel shows peer name for DM even when room.name is set', () {
+    final dmWithCreatorName = _room(
+      name: 'Bob',
+      externalId: 'dm:usr_a:usr_b',
+      customType: 'demo_dm',
+    );
+    expect(resolveRoomLabel(dmWithCreatorName, 'usr_a', users), 'Bob');
+    expect(resolveRoomLabel(dmWithCreatorName, 'usr_b', users), 'Alice');
+  });
+
   test('parseDmPeerId returns other participant', () {
     expect(parseDmPeerId('dm:usr_a:usr_b', 'usr_a'), 'usr_b');
   });

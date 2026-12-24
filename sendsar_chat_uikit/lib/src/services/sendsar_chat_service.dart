@@ -333,7 +333,6 @@ class SendsarChatService extends ChangeNotifier {
       CreateRoomParams(
         externalId: 'dm:${ids[0]}:${ids[1]}',
         customType: customType,
-        name: peerName,
         participants: [
           CreateRoomParticipant(id: selfId, appCode: appCode),
           CreateRoomParticipant(

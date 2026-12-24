@@ -1,3 +1,11 @@
+## 0.6.5
+
+### Fixes
+- Fixed 1:1 DM header title showing the same name on both devices: `resolveRoomLabel` now resolves the peer's display name from `users` before falling back to `room.name`, and `ensureDirectMessage` no longer writes `peerName` to the shared `rooms.name` field.
+
+### Dependencies
+- Updated `sendsar_chat` to `^0.7.1`.
+
 ## 0.6.2
 
 ### Features

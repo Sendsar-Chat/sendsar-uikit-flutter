@@ -28,27 +28,28 @@ String resolveRoomLabel(
 ) {
   final map = userDirectoryMap(users);
 
+  if (isDirectMessage(room)) {
+    final peerId = parseDmPeerId(room.externalId, selfUserId);
+    if (peerId != null && peerId.isNotEmpty) {
+      final peer = map[peerId];
+      if (peer != null && peer.displayName.trim().isNotEmpty) {
+        return peer.displayName.trim();
+      }
+      final name = room.name?.trim();
+      if (name != null && name.isNotEmpty) {
+        return name;
+      }
+      return displayNameFor(peerId, map);
+    }
+  }
+
   final name = room.name?.trim();
   if (name != null && name.isNotEmpty) {
     return name;
   }
 
-  if (isDirectMessage(room)) {
-    final peerId = parseDmPeerId(room.externalId, selfUserId);
-    if (peerId != null && peerId.isNotEmpty) {
-      return displayNameFor(peerId, map);
-    }
-  }
-
   if (room.customType == 'demo_group') {
     return 'Group chat';
-  }
-
-  if (room.externalId?.startsWith('dm:') ?? false) {
-    final peerId = parseDmPeerId(room.externalId, selfUserId);
-    if (peerId != null && peerId.isNotEmpty) {
-      return displayNameFor(peerId, map);
-    }
   }
 
   return 'Conversation';
