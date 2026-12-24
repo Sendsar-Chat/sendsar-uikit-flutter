@@ -38,6 +38,7 @@ class SendsarSessionService extends ChangeNotifier {
   }
 
   void _onStateChange(SessionManagerState next) {
+    next.client?.setDebug(_config.debug);
     _state = next;
     if (_disposed) return;
     notifyListeners();

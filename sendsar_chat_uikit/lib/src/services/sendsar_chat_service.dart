@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
@@ -7,14 +8,120 @@ import '../utils/room_thread_cache.dart';
 import '../widgets/sendsar_chat_shell.dart';
 import 'sendsar_session_service.dart';
 
-class SendsarChatService {
-  SendsarChatService(this._session);
+class SendsarChatService extends ChangeNotifier {
+  SendsarChatService(this._session) {
+    _session.addListener(_onSessionChanged);
+    _onSessionChanged();
+  }
 
   final SendsarSessionService _session;
+  SendsarClient? _boundClient;
+  final List<VoidCallback> _unsubscribers = [];
+  final Map<String, int> _unreadByRoom = {};
+  bool _disposed = false;
 
   /// Key for the shell that [openDirectChat] opens on the next frame.
   final GlobalKey<SendsarChatShellState> directChatShellKey =
       GlobalKey<SendsarChatShellState>();
+
+  /// Total unread messages across all rooms.
+  int get unreadCount => _unreadByRoom.values.fold(0, (sum, n) => sum + n);
+
+  /// Unread message count for a single room.
+  int unreadCountForRoom(String roomId) => _unreadByRoom[roomId] ?? 0;
+
+  /// Unmodifiable snapshot of unread counts keyed by room ID.
+  Map<String, int> get unreadByRoom => Map.unmodifiable(_unreadByRoom);
+
+  /// Re-fetches room unread counts from the server.
+  Future<void> refreshUnreadCount() async {
+    final client = _session.client;
+    if (client == null || !_session.isReady) return;
+    try {
+      final res = await client.listRooms(const ListRoomsParams(limit: 50));
+      if (_disposed || _boundClient != client) return;
+      _unreadByRoom
+        ..clear()
+        ..addEntries(res.rooms.map((r) => MapEntry(r.id, r.unreadCount ?? 0)));
+      _notify();
+    } catch (_) {}
+  }
+
+  void _onSessionChanged() {
+    if (_disposed) return;
+    final client = _session.client;
+    final selfUserId = _session.session?.chatUserId;
+    if (!_session.isReady || client == null || selfUserId == null) {
+      if (client == null && (_boundClient != null || _unreadByRoom.isNotEmpty)) {
+        _unbindClient();
+        _unreadByRoom.clear();
+        _notify();
+      }
+      return;
+    }
+    if (client == _boundClient) return;
+    _bindClient(client, selfUserId);
+  }
+
+  void _unbindClient() {
+    for (final off in _unsubscribers) {
+      off();
+    }
+    _unsubscribers.clear();
+    _boundClient = null;
+  }
+
+  void _bindClient(SendsarClient client, String selfUserId) {
+    _unbindClient();
+    _boundClient = client;
+
+    _unsubscribers.addAll([
+      client.on<RoomUpdatedEvent>(SocketEvent.roomUpdated, (event) {
+        if (_disposed) return;
+        if (event.senderId == selfUserId) return;
+        if (client.activeRoomId == event.roomId) return;
+        _unreadByRoom[event.roomId] = (_unreadByRoom[event.roomId] ?? 0) + 1;
+        _notify();
+      }),
+      client.on<RoomReadEvent>(SocketEvent.roomRead, (event) {
+        if (_disposed || event.userId != selfUserId) return;
+        if ((_unreadByRoom[event.roomId] ?? 0) == 0) return;
+        _unreadByRoom[event.roomId] = 0;
+        _notify();
+      }),
+      client.on<RoomHistoryClearedEvent>(
+        SocketEvent.roomHistoryCleared,
+        (event) {
+          if (_disposed) return;
+          if ((_unreadByRoom[event.roomId] ?? 0) == 0) return;
+          _unreadByRoom[event.roomId] = 0;
+          _notify();
+        },
+      ),
+      client.on<List<RoomSummary>>(SendsarEventMap.roomsSynced, (rooms) {
+        if (_disposed) return;
+        for (final room in rooms) {
+          _unreadByRoom[room.id] = room.unreadCount ?? 0;
+        }
+        _notify();
+      }),
+    ]);
+
+    unawaited(refreshUnreadCount());
+  }
+
+  void _notify() {
+    if (_disposed) return;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _session.removeListener(_onSessionChanged);
+    _unbindClient();
+    super.dispose();
+  }
 
   SendsarClient requireClient() {
     final client = _session.client;
@@ -26,8 +133,16 @@ class SendsarChatService {
 
   Future<RoomsResponse> listRooms([
     ListRoomsParams params = const ListRoomsParams(),
-  ]) =>
-      requireClient().listRooms(params);
+  ]) async {
+    final result = await requireClient().listRooms(params);
+    if (!_disposed) {
+      for (final room in result.rooms) {
+        _unreadByRoom[room.id] = room.unreadCount ?? 0;
+      }
+      _notify();
+    }
+    return result;
+  }
 
   Future<RoomDetail> getRoom(String roomId) => requireClient().getRoom(roomId);
 
@@ -44,6 +159,9 @@ class SendsarChatService {
   Future<DeleteConversationResult> deleteConversation(String roomId) async {
     final result = await requireClient().deleteConversation(roomId);
     clearCachedRoomThread(roomId);
+    if (_unreadByRoom.remove(roomId) != null) {
+      _notify();
+    }
     return result;
   }
 
@@ -53,6 +171,10 @@ class SendsarChatService {
   }) async {
     final result = await requireClient().clearHistory(roomId, scope: scope);
     clearCachedRoomThread(roomId);
+    if ((_unreadByRoom[roomId] ?? 0) != 0) {
+      _unreadByRoom[roomId] = 0;
+      _notify();
+    }
     return result;
   }
 

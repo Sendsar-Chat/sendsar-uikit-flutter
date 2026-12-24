@@ -1,6 +1,6 @@
 name: sendsar_chat_uikit
 description: Ready-to-use chat UI for Flutter — built on sendsar_chat.
-version: 0.6.3
+version: 0.6.4
 homepage: https://github.com/Sendsar-Chat/sendsar-uikit-flutter
 repository: https://github.com/Sendsar-Chat/sendsar-uikit-flutter
 issue_tracker: https://github.com/Sendsar-Chat/sendsar-uikit-flutter/issues
@@ -28,8 +28,8 @@ dependencies:
   url_launcher: ^6.3.1
   webview_flutter: ^4.13.0
   livekit_client: ^2.8.1
-  sendsar_chat: ">=0.6.4 <0.8.0"
-  sendsar_call: ^0.2.3
+  sendsar_chat: ^0.7.1
+  sendsar_call: ^0.2.4
 
 dev_dependencies:
   flutter_test:

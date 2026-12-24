@@ -6,8 +6,8 @@ Ready-to-use chat UI for Flutter — built on [`sendsar_chat`](https://pub.dev/p
 
 ```yaml
 dependencies:
-  sendsar_chat_uikit: ^0.6.1
-  sendsar_chat: ^0.6.3
+  sendsar_chat_uikit: ^0.6.2
+  sendsar_chat: ^0.7.0
 ```
 
 ## Quick start
@@ -18,6 +18,7 @@ import 'package:sendsar_chat_uikit/sendsar_chat_uikit.dart';
 SendsarScope(
   config: SendsarConfig(
     fetchSession: () => myBackend.fetchChatSession(),
+    debug: false, // set to true to print [sendsar] SDK logs
   ),
   child: SendsarChatShell(
     users: [
@@ -33,6 +34,27 @@ Register theme extensions on `MaterialApp` for light/dark support:
 extensions: const [SendsarChatTheme.light],  // or .dark in darkTheme
 ```
 
+## Unread count
+
+`SendsarChatService` (provided by `SendsarScope`) tracks unread messages in real
+time across all rooms (`roomUpdated`, `roomRead`, `roomHistoryCleared`, and
+reconnect `roomsSynced`):
+
+```dart
+final unreadCount = context.watch<SendsarChatService>().unreadCount;
+
+Badge.count(
+  count: unreadCount,
+  isLabelVisible: unreadCount > 0,
+  child: const Icon(Icons.chat_bubble_outline),
+)
+```
+
+Also available on `SendsarChatService`:
+- `unreadCountForRoom(roomId)` — unread count for a single room
+- `unreadByRoom` — unmodifiable `Map<String, int>` of counts per room
+- `refreshUnreadCount()` — re-fetch unread counts from the server
+
 ## Message actions
 
 The message list ships with a Telegram-style long-press action sheet: quick
@@ -41,7 +63,8 @@ with a built-in room picker), and **Edit** / **Delete** for your own messages.
 Pinned messages show a pin icon; forwarded messages show a "Forwarded from …" label.
 
 Conversation list and room info expose **Leave group** / **Delete chat** and **Clear
-history** (SDK `deleteConversation` / `clearHistory`). Group membership changes
+history** (**For me** or **For everyone**, backed by SDK `deleteConversation` /
+`clearHistory` with realtime `roomHistoryCleared` sync). Group membership changes
 appear as centered system lines; the member list refreshes live.
 
 ## Calls
@@ -62,7 +85,7 @@ minimized chip), call tones, and tappable call-log bubbles for redial.
 
 | Category | Symbols |
 |----------|---------|
-| Setup | `SendsarScope`, `SendsarConfig` |
+| Setup | `SendsarScope`, `SendsarConfig`, `SendsarSessionService`, `SendsarChatService` |
 | Shell | `SendsarChatShell`, `SendsarChatShellState` |
 | Widgets | `SendsarConversationList`, `SendsarMessageList`, `SendsarComposer`, `SendsarRoomInfo` |
 | Calls | `SendsarCallService`, `SendsarCallOverlay`, `SendsarCallLogBubble`, call tones |
