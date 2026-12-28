@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:geolocator/geolocator.dart';
@@ -152,6 +153,9 @@ class _SendsarComposerState extends State<SendsarComposer> {
       _pendingFile == null;
 
   void _holdVoice() {
+    if (!_recording && !_sending && widget.roomId.isNotEmpty) {
+      unawaited(HapticFeedback.heavyImpact());
+    }
     _voiceStart = _startVoice();
   }
 
@@ -205,16 +209,18 @@ class _SendsarComposerState extends State<SendsarComposer> {
       return;
     }
     final path = await _recorder.stop();
+    unawaited(HapticFeedback.lightImpact());
     final started = _recordStarted;
-    final held = started == null
-        ? Duration.zero
-        : DateTime.now().difference(started);
+    final held =
+        started == null ? Duration.zero : DateTime.now().difference(started);
     if (mounted) {
       setState(() => _recording = false);
     }
     if (path == null) return;
     final file = File(path);
-    if (!send || held < const Duration(milliseconds: 400) || !await file.exists()) {
+    if (!send ||
+        held < const Duration(milliseconds: 400) ||
+        !await file.exists()) {
       if (await file.exists()) await file.delete();
       return;
     }
@@ -247,7 +253,8 @@ class _SendsarComposerState extends State<SendsarComposer> {
     final body = _controller.text.trim();
     final pending = _pendingFile;
     final editingFiles = widget.editingMessageId != null;
-    if ((body.isEmpty && pending == null &&
+    if ((body.isEmpty &&
+            pending == null &&
             !(editingFiles && widget.editingFileParts.isNotEmpty)) ||
         _sending) {
       return;
@@ -427,7 +434,8 @@ class _SendsarComposerState extends State<SendsarComposer> {
     final end = selection.end >= 0 ? selection.end : text.length;
     final next = '${text.substring(0, start)}$emoji${text.substring(end)}';
     _controller.text = next;
-    _controller.selection = TextSelection.collapsed(offset: start + emoji.length);
+    _controller.selection =
+        TextSelection.collapsed(offset: start + emoji.length);
     _onTextChanged(next);
     setState(() => _showEmojiPicker = false);
   }
@@ -562,7 +570,8 @@ class _SendsarComposerState extends State<SendsarComposer> {
                             tooltip: 'Cancel edit',
                             visualDensity: VisualDensity.compact,
                             onPressed: _sending ? null : widget.onCancelEdit,
-                            icon: Icon(Icons.close, size: 18, color: theme.textMuted),
+                            icon: Icon(Icons.close,
+                                size: 18, color: theme.textMuted),
                           ),
                         ],
                       ),
@@ -572,7 +581,8 @@ class _SendsarComposerState extends State<SendsarComposer> {
                       padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
                       child: Row(
                         children: [
-                          Icon(Icons.fiber_manual_record, size: 12, color: theme.error),
+                          Icon(Icons.fiber_manual_record,
+                              size: 12, color: theme.error),
                           const SizedBox(width: 6),
                           Text(
                             'Recording ${_recordSeconds ~/ 60}:${(_recordSeconds % 60).toString().padLeft(2, '0')}',
@@ -585,24 +595,25 @@ class _SendsarComposerState extends State<SendsarComposer> {
                       ),
                     ),
                   if (!_recording)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                    child: TextField(
-                      controller: _controller,
-                      focusNode: _focusNode,
-                      maxLines: 4,
-                      minLines: 1,
-                      enabled: !_sending,
-                      textInputAction: TextInputAction.newline,
-                      onChanged: _onTextChanged,
-                      decoration: InputDecoration(
-                        hintText: pending != null ? 'Add a caption…' : 'Message',
-                        border: InputBorder.none,
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                      child: TextField(
+                        controller: _controller,
+                        focusNode: _focusNode,
+                        maxLines: 4,
+                        minLines: 1,
+                        enabled: !_sending,
+                        textInputAction: TextInputAction.newline,
+                        onChanged: _onTextChanged,
+                        decoration: InputDecoration(
+                          hintText:
+                              pending != null ? 'Add a caption…' : 'Message',
+                          border: InputBorder.none,
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
+                        ),
                       ),
                     ),
-                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(4, 4, 6, 6),
                     child: Row(
@@ -614,14 +625,14 @@ class _SendsarComposerState extends State<SendsarComposer> {
                           onPressed: _sending
                               ? null
                               : () => setState(
-                                    () =>
-                                        _showEmojiPicker = !_showEmojiPicker,
+                                    () => _showEmojiPicker = !_showEmojiPicker,
                                   ),
                           theme: theme,
                         ),
                         _ComposerToolButton(
                           icon: Icons.attach_file,
-                          onPressed: _sending ? null : () => unawaited(_pickFile()),
+                          onPressed:
+                              _sending ? null : () => unawaited(_pickFile()),
                           theme: theme,
                         ),
                         _ComposerToolButton(
@@ -640,8 +651,7 @@ class _SendsarComposerState extends State<SendsarComposer> {
                           recording: _recording,
                           onPressed:
                               _canSend ? () => unawaited(_submit()) : null,
-                          onVoiceStart:
-                              _showVoice ? _holdVoice : null,
+                          onVoiceStart: _showVoice ? _holdVoice : null,
                           onVoiceEnd: _showVoice
                               ? () => unawaited(_releaseVoice(send: true))
                               : null,
