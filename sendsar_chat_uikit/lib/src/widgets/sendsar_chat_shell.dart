@@ -440,8 +440,7 @@ class SendsarChatShellState extends State<SendsarChatShell> {
   }
 
   bool _callIsGroup(SendsarCallService calls) {
-    final callRoomId =
-        calls.activeCall?.roomId ?? calls.incomingInvite?.roomId;
+    final callRoomId = calls.activeCall?.roomId ?? calls.incomingInvite?.roomId;
     final room = _selectedRoom;
     if (room != null && (callRoomId == null || callRoomId == room.id)) {
       return isGroupRoom(room);
@@ -579,9 +578,8 @@ class SendsarChatShellState extends State<SendsarChatShell> {
       return const Center(child: Text('Chat is offline.'));
     }
 
-    return SafeArea
-    (
-      child: DecoratedBox(
+    return SafeArea(
+        child: DecoratedBox(
       decoration: theme.shellDecoration,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
@@ -641,8 +639,8 @@ class SendsarChatShellState extends State<SendsarChatShell> {
                                             title: _roomTitle(),
                                             subtitle: _headerSubtitle(),
                                             typing: _typingLabel().isNotEmpty,
-                                            showBack:
-                                                isNarrow || widget.onBack != null,
+                                            showBack: isNarrow ||
+                                                widget.onBack != null,
                                             onBack: widget.onBack ??
                                                 () => setState(() =>
                                                     _mobileShowThread = false),
@@ -863,14 +861,14 @@ class _ThreadHeader extends StatelessWidget {
           //   onPressed: () {},
           //   icon: const Icon(Icons.search, size: 22),
           // ),
-          // IconButton(
-          //   visualDensity: VisualDensity.compact,
-          //   padding: const EdgeInsets.all(8),
-          //   constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-          //   tooltip: 'Voice call',
-          //   onPressed: onAudioCall,
-          //   icon: const Icon(Icons.call, size: 22),
-          // ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.all(8),
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+            tooltip: 'Voice call',
+            onPressed: onAudioCall,
+            icon: const Icon(Icons.call, size: 22),
+          ),
           // IconButton(
           //   visualDensity: VisualDensity.compact,
           //   padding: const EdgeInsets.all(8),
