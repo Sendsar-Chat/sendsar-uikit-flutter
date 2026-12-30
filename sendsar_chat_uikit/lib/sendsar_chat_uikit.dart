@@ -15,6 +15,7 @@ export 'src/utils/message_parts.dart';
 export 'src/utils/noto_emoji.dart';
 export 'src/utils/room_label.dart';
 export 'src/utils/user_directory.dart';
+export 'src/widgets/dialogs/sendsar_status_dialog.dart';
 export 'src/widgets/sendsar_animated_emoji.dart';
 export 'src/widgets/sendsar_call_log_bubble.dart';
 export 'src/widgets/sendsar_call_overlay.dart';
