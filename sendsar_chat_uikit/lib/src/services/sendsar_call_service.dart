@@ -34,9 +34,13 @@ class SendsarCallService extends ChangeNotifier {
   CallInviteEvent? _bufferedInvite;
   void Function()? _earlyInviteUnsub;
   Timer? _durationTimer;
+  Timer? _ringTimeoutTimer;
+  CallState? _ringTimeoutState;
   DateTime? _connectedAt;
   CallToneHandle? _toneHandle;
   var _toneEpoch = 0;
+  var _wasOutgoingBeforeEnd = false;
+  String? _missedCallNotice;
   var _disposed = false;
 
   CallState _callState = callStateIdle;
@@ -66,6 +70,19 @@ class SendsarCallService extends ChangeNotifier {
   bool get speakerEnabled => _speakerEnabled;
   bool get minimized => _minimized;
   lk.VideoTrack? get localVideoTrack => _localVideoTrack;
+
+  /// Effective ring timeout in seconds (from the active call response or tenant
+  /// settings).
+  int get ringTimeoutSeconds =>
+      _client?.ringTimeoutSeconds ?? _session.ringTimeoutSeconds;
+
+  /// Consumes and returns a one-shot notice if the last outgoing call ended due
+  /// to ring timeout (`no_answer` / `missed`).
+  String? takeMissedCallNotice() {
+    final notice = _missedCallNotice;
+    _missedCallNotice = null;
+    return notice;
+  }
 
   /// First remote video track — used by 1:1 PiP layouts.
   lk.VideoTrack? get remoteVideoTrack =>
@@ -285,6 +302,8 @@ class SendsarCallService extends ChangeNotifier {
 
     _calling = true;
     _error = null;
+    _missedCallNotice = null;
+    _wasOutgoingBeforeEnd = true;
     _micEnabled = true;
     _cameraEnabled = type == 'video';
     _speakerEnabled = true;
@@ -325,6 +344,12 @@ class SendsarCallService extends ChangeNotifier {
       _client = client;
       _unsubs.addAll([
         client.on<CallStateChangeEvent>('stateChange', (event) {
+          if (event.to == callStateOutgoing) {
+            _wasOutgoingBeforeEnd = true;
+          } else if (event.to == callStateConnecting ||
+              event.to == callStateActive) {
+            _wasOutgoingBeforeEnd = false;
+          }
           _callState = event.to;
           _activeCall = event.call;
           if (event.to == callStateIdle || event.to == callStateEnded) {
@@ -390,7 +415,13 @@ class SendsarCallService extends ChangeNotifier {
           _error = event.message;
           _notify();
         }),
-        client.on<CallEndedEvent>('ended', (_) {
+        client.on<CallEndedEvent>('ended', (event) {
+          final reason = event.reason?.trim().toLowerCase();
+          if (_wasOutgoingBeforeEnd &&
+              (reason == 'no_answer' || reason == 'missed' || reason == 'timeout')) {
+            _missedCallNotice = 'The call timed out with no answer.';
+          }
+          _wasOutgoingBeforeEnd = false;
           _resetCallUi(playEnd: true);
           _callState = callStateIdle;
           _activeCall = null;
@@ -398,6 +429,7 @@ class SendsarCallService extends ChangeNotifier {
           _notify();
         }),
         client.on<CallDeclinedEvent>('declined', (_) {
+          _wasOutgoingBeforeEnd = false;
           _resetCallUi(playEnd: true);
           _callState = callStateIdle;
           _activeCall = null;
@@ -413,7 +445,52 @@ class SendsarCallService extends ChangeNotifier {
   void _notify() {
     if (_disposed) return;
     _syncCallTones();
+    _syncRingTimeout();
     notifyListeners();
+  }
+
+  void _syncRingTimeout() {
+    if (_callState == callStateOutgoing || _callState == callStateIncoming) {
+      if (_ringTimeoutTimer != null && _ringTimeoutState == _callState) {
+        return;
+      }
+      _stopRingTimeout();
+      _ringTimeoutState = _callState;
+      // Add a small grace buffer so the server's ring timeout arrives first;
+      // this timer acts as a client-side fallback if the socket disconnects.
+      final timeout = Duration(seconds: ringTimeoutSeconds + 3);
+      _ringTimeoutTimer = Timer(timeout, _onClientRingTimeout);
+      return;
+    }
+    _stopRingTimeout();
+  }
+
+  void _stopRingTimeout() {
+    _ringTimeoutTimer?.cancel();
+    _ringTimeoutTimer = null;
+    _ringTimeoutState = null;
+  }
+
+  void _onClientRingTimeout() {
+    if (_disposed) return;
+    if (_callState != callStateOutgoing && _callState != callStateIncoming) {
+      return;
+    }
+    final wasOutgoing = _callState == callStateOutgoing;
+    _stopRingTimeout();
+    if (wasOutgoing) {
+      _missedCallNotice = 'The call timed out with no answer.';
+      _wasOutgoingBeforeEnd = false;
+      final client = _client;
+      if (client != null) {
+        unawaited(client.hangUp(reason: 'no_answer').catchError((_) => null));
+      }
+    }
+    _resetCallUi(playEnd: true);
+    _callState = callStateIdle;
+    _activeCall = null;
+    _incomingInvite = null;
+    _notify();
   }
 
   void _syncCallTones() {
@@ -466,6 +543,7 @@ class SendsarCallService extends ChangeNotifier {
   }
 
   void _resetCallUi({required bool playEnd}) {
+    _stopRingTimeout();
     _stopTones();
     if (playEnd) {
       _playEndTone();
@@ -510,8 +588,11 @@ class SendsarCallService extends ChangeNotifier {
     _unsubs.clear();
     _earlyInviteUnsub?.call();
     _earlyInviteUnsub = null;
+    _stopRingTimeout();
     _stopTones();
     _stopDurationTimer();
+    _wasOutgoingBeforeEnd = false;
+    _missedCallNotice = null;
     _client?.destroy();
     _client = null;
     _boundChatClient = null;

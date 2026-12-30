@@ -13,6 +13,7 @@ import '../utils/message_parts.dart';
 import '../utils/room_label.dart';
 import '../utils/room_thread_cache.dart';
 import '../utils/user_directory.dart';
+import 'dialogs/sendsar_status_dialog.dart';
 import 'sendsar_call_overlay.dart';
 import 'sendsar_call_screen.dart';
 import 'sendsar_composer.dart';
@@ -109,6 +110,7 @@ class SendsarChatShellState extends State<SendsarChatShell> {
     final client = session.client;
     if (client == null) return;
     _realtimeWired = true;
+    unawaited(session.refreshTenantSettings());
 
     _unsubscribers.add(
       client.on(SocketEvent.typing, (event) {
@@ -182,11 +184,27 @@ class SendsarChatShellState extends State<SendsarChatShell> {
     var wasInCall = calls.showCallUi;
     void onCallsChanged() {
       final inCall = calls.showCallUi;
-      if (wasInCall && !inCall) {
+      final ended = wasInCall && !inCall;
+      if (ended) {
         _scheduleSidebarReload();
       }
       wasInCall = inCall;
       _syncCallPage(calls);
+      if (ended) {
+        final missedNotice = calls.takeMissedCallNotice();
+        if (missedNotice != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            unawaited(
+              SendsarStatusDialog.showInfo(
+                context,
+                title: 'No answer',
+                message: missedNotice,
+              ),
+            );
+          });
+        }
+      }
     }
 
     calls.addListener(onCallsChanged);
@@ -249,10 +267,49 @@ class SendsarChatShellState extends State<SendsarChatShell> {
     if (room == null) return;
     final calls = context.read<SendsarCallService>();
     if (calls.showCallUi) return;
+
+    final session = context.read<SendsarSessionService>();
+    await session.refreshTenantSettings();
+    if (!mounted) return;
+    if (!session.callsEnabled) {
+      await SendsarStatusDialog.showInfo(
+        context,
+        title: 'Calls unavailable',
+        message: 'Calls are currently disabled for this app.',
+      );
+      return;
+    }
+
+    if (isGroupRoom(room)) {
+      if (_groupParticipants.isEmpty) {
+        await _loadGroupParticipants(room);
+        if (!mounted) return;
+      }
+      final memberCount = _groupParticipants.length;
+      final maxParticipants = session.maxCallParticipants;
+      if (memberCount > maxParticipants) {
+        await SendsarStatusDialog.showInfo(
+          context,
+          title: 'Too many participants',
+          message:
+              'Calls support up to $maxParticipants participants. This group has $memberCount members.',
+        );
+        return;
+      }
+    }
+
     try {
       await calls.startCallOfType(room.id, type);
     } catch (_) {
-      // Error surfaced in the call overlay via calls.error.
+      if (!mounted) return;
+      final retry = await SendsarStatusDialog.showError(
+        context,
+        title: "Couldn't start call",
+        message: calls.error ?? 'Check your connection and try again.',
+      );
+      if (retry == true && mounted) {
+        unawaited(_startCall(type));
+      }
     }
   }
 
@@ -440,8 +497,7 @@ class SendsarChatShellState extends State<SendsarChatShell> {
   }
 
   bool _callIsGroup(SendsarCallService calls) {
-    final callRoomId =
-        calls.activeCall?.roomId ?? calls.incomingInvite?.roomId;
+    final callRoomId = calls.activeCall?.roomId ?? calls.incomingInvite?.roomId;
     final room = _selectedRoom;
     if (room != null && (callRoomId == null || callRoomId == room.id)) {
       return isGroupRoom(room);
@@ -579,9 +635,8 @@ class SendsarChatShellState extends State<SendsarChatShell> {
       return const Center(child: Text('Chat is offline.'));
     }
 
-    return SafeArea
-    (
-      child: DecoratedBox(
+    return SafeArea(
+        child: DecoratedBox(
       decoration: theme.shellDecoration,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
@@ -641,8 +696,11 @@ class SendsarChatShellState extends State<SendsarChatShell> {
                                             title: _roomTitle(),
                                             subtitle: _headerSubtitle(),
                                             typing: _typingLabel().isNotEmpty,
-                                            showBack:
-                                                isNarrow || widget.onBack != null,
+                                            showBack: isNarrow ||
+                                                widget.onBack != null,
+                                            showCalls: session.callsEnabled,
+                                            defaultCallType:
+                                                session.defaultCallType,
                                             onBack: widget.onBack ??
                                                 () => setState(() =>
                                                     _mobileShowThread = false),
@@ -797,6 +855,8 @@ class _ThreadHeader extends StatelessWidget {
     required this.subtitle,
     required this.typing,
     required this.showBack,
+    required this.showCalls,
+    required this.defaultCallType,
     required this.onBack,
     required this.onInfo,
     this.onAudioCall,
@@ -808,6 +868,8 @@ class _ThreadHeader extends StatelessWidget {
   final String subtitle;
   final bool typing;
   final bool showBack;
+  final bool showCalls;
+  final CallType defaultCallType;
   final VoidCallback onBack;
   final VoidCallback onInfo;
   final VoidCallback? onAudioCall;
@@ -863,14 +925,20 @@ class _ThreadHeader extends StatelessWidget {
           //   onPressed: () {},
           //   icon: const Icon(Icons.search, size: 22),
           // ),
-          // IconButton(
-          //   visualDensity: VisualDensity.compact,
-          //   padding: const EdgeInsets.all(8),
-          //   constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-          //   tooltip: 'Voice call',
-          //   onPressed: onAudioCall,
-          //   icon: const Icon(Icons.call, size: 22),
-          // ),
+          if (showCalls && defaultCallType == 'audio')
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.all(8),
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+              tooltip: showCalls ? 'Voice call' : 'Calls are disabled',
+              onPressed: onAudioCall,
+              icon: Icon(
+                Icons.call,
+                size: 22,
+                color: showCalls ? null : theme.textMuted,
+              ),
+            ),
+          // if (showCalls && defaultCallType == 'video')
           // IconButton(
           //   visualDensity: VisualDensity.compact,
           //   padding: const EdgeInsets.all(8),
